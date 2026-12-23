@@ -2,6 +2,8 @@ name: Deploy Device Lab to GitHub Pages
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,18 +13,60 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
-  build:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Enable and configure GitHub Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - uses: actions/upload-pages-artifact@v3
+      - name: Validate HTML and inline JavaScript
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import re, subprocess, tempfile
+          class Page(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids, self.tests, self.scripts = [], [], []
+                  self.in_script = False
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  if "id" in attrs: self.ids.append(attrs["id"])
+                  if "data-test" in attrs: self.tests.append(attrs["data-test"])
+                  if tag == "script" and "src" not in attrs: self.in_script = True
+              def handle_endtag(self, tag):
+                  if tag == "script": self.in_script = False
+              def handle_data(self, data):
+                  if self.in_script: self.scripts.append(data)
+          page = Page()
+          page.feed(Path("index.html").read_text(encoding="utf-8"))
+          duplicates = sorted({x for x in page.ids if page.ids.count(x) > 1})
+          if duplicates: raise SystemExit("Duplicate HTML ids: " + ", ".join(duplicates))
+          js = "\n".join(page.scripts)
+          refs = sorted(set(re.findall(r'\$\("([^"]+)"\)', js)))
+          missing = sorted(set(refs) - set(page.ids))
+          if missing: raise SystemExit("JavaScript references missing HTML ids: " + ", ".join(missing))
+          start = js.find("const tests={")
+          end = js.find("document.querySelectorAll", start)
+          if start < 0 or end < 0: raise SystemExit("Test registry not found")
+          registry = js[start:end]
+          unhandled = sorted(name for name in set(page.tests) if name not in registry)
+          if unhandled: raise SystemExit("Unregistered test buttons: " + ", ".join(unhandled))
+          with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
+              f.write(js); f.flush()
+              subprocess.run(["node", "--check", f.name], check=True)
+          print("HTML ids, test buttons and JavaScript syntax: OK")
+          PY
+  build:
+    runs-on: ubuntu-latest
+    needs: validate
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v3
         with:
           path: .
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
