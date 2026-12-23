@@ -24,7 +24,7 @@ Tarayıcı işletim sistemi seviyesinde donanım teşhisi yapamaz. CPU/GPU sıca
 Notlar bu tarayıcıda localStorage üzerinde tutulur. Test raporu yalnızca kullanıcı indirdiğinde dosyaya dönüştürülür. Kamera, mikrofon ve konum izni otomatik istenmez. Test sonuçları uygulama sunucusuna yüklenmez. Umami ziyaretçi analitiği, ana Ergin Lab sitesindeki mevcut site kimliğiyle çalışır.
 
 ## Yayın
-GitHub Actions iş akışı main dalını GitHub Pages'e dağıtır. İlk yayın öncesi repository Settings → Pages bölümünde GitHub Actions kaynağını etkinleştirmek gerekebilir.
+GitHub Actions, HTML kimliklerini, test düğmelerini ve satır içi JavaScript sözdizimini doğruladıktan sonra main dalını GitHub Pages'e dağıtır. İlk yayın için depo sahibi bir kez **Settings → Pages → Build and deployment → Source → GitHub Actions** seçimini yapmalıdır. İş akışı, GitHub token'ına yönetici yetkisi gerektiren Pages sitesini otomatik oluşturmayı denemez.
 
 ## Özgünlük ve marka
 Arayüz, test akışları, metinler ve uygulama kodu bu depo için özgün olarak yazılmıştır. Hız testi için harici aktarım uç noktaları kullanılır. Proje cihaz üreticilerinin resmi tanı aracı değildir.
