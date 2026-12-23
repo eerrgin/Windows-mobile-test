@@ -45,10 +45,11 @@ jobs:
           refs = sorted(set(re.findall(r'\$\("([^"]+)"\)', js)))
           missing = sorted(set(refs) - set(page.ids))
           if missing: raise SystemExit("JavaScript references missing HTML ids: " + ", ".join(missing))
-          match = re.search(r'const tests=\{([^}]+)\}', js)
-          if not match: raise SystemExit("Test registry not found")
-          registered = set(re.findall(r'([a-zA-Z]+)(?=[:,])', match.group(1)))
-          unhandled = sorted(set(page.tests) - registered)
+          start = js.find("const tests={")
+          end = js.find("document.querySelectorAll", start)
+          if start < 0 or end < 0: raise SystemExit("Test registry not found")
+          registry = js[start:end]
+          unhandled = sorted(name for name in set(page.tests) if not re.search(r'\\b' + re.escape(name) + r'\\b', registry))
           if unhandled: raise SystemExit("Unregistered test buttons: " + ", ".join(unhandled))
           with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as f:
               f.write(js); f.flush()
